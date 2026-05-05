@@ -1,0 +1,461 @@
+// .vscode/tasks.json — v13 with agent logs UI, inline fixes, confidence trend
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "ticketId",
+      "type": "promptString",
+      "description": "Jira ticket ID (e.g. PROJ-123)",
+      "default": "PROJ-"
+    },
+    {
+      "id": "provider",
+      "type": "pickString",
+      "description": "LLM provider",
+      "options": [
+        "anthropic",
+        "openai"
+      ],
+      "default": "anthropic"
+    },
+    {
+      "id": "maxIterations",
+      "type": "promptString",
+      "description": "Max coder retry cycles (default: 3)",
+      "default": "3"
+    },
+    {
+      "id": "searchQuery",
+      "type": "promptString",
+      "description": "Semantic memory search query",
+      "default": ""
+    },
+    {
+      "id": "coverageThreshold",
+      "type": "promptString",
+      "description": "Coverage threshold % (default: 80)",
+      "default": "80"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "\ud83d\ude80 Run Full Pipeline",
+      "detail": "Fetch Jira ticket and run the complete SDLC pipeline autonomously",
+      "type": "shell",
+      "command": "python3 scripts/auto_orchestrator.py ${input:ticketId} --provider ${input:provider} --max-iterations ${input:maxIterations}",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "clear": true,
+        "echo": true,
+        "showReuseMessage": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd0d Dry Run Pipeline",
+      "detail": "Simulate the full pipeline without making real API or git changes",
+      "type": "shell",
+      "command": "python3 scripts/auto_orchestrator.py ${input:ticketId} --dry-run --provider ${input:provider}",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "clear": true,
+        "showReuseMessage": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\u26a1 Run Pipeline (Skip Architect)",
+      "detail": "Run pipeline without architect \u2014 faster for bugs and small tasks",
+      "type": "shell",
+      "command": "python3 scripts/auto_orchestrator.py ${input:ticketId} --skip-architect --provider ${input:provider}",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "clear": true,
+        "showReuseMessage": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd01 Resume Pipeline",
+      "detail": "Resume a previously interrupted pipeline from saved state",
+      "type": "shell",
+      "command": "python3 scripts/auto_orchestrator.py ${input:ticketId} --provider ${input:provider} --max-iterations ${input:maxIterations}",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83e\udde0 Agent: Planner",
+      "detail": "Score complexity, break ticket into subtasks with dependency graph",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py planner",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83c\udfd7\ufe0f Agent: Architect",
+      "detail": "Design solution, write spec, publish to Confluence",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py architect",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udcbb Agent: Coder",
+      "detail": "Generate code with self-critique loop \u2192 commit \u2192 push",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py coder",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udc1b Agent: Debugger",
+      "detail": "Root-cause analysis on test failures \u2192 targeted patch",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py coder",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83c\udfa8 Agent: Formatter",
+      "detail": "Auto-fix lint/style issues with black + prettier",
+      "type": "shell",
+      "command": "python3 -c \"import sys,os; sys.path.insert(0,'scripts'); os.environ.setdefault('REPO_PATH','.'); exec(open('scripts/auto_orchestrator.py').read()); AutoOrchestrator.__new__(AutoOrchestrator)._run_formatter.__get__(object)({})\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udce6 Agent: Dependency Fixer",
+      "detail": "Resolve missing imports and add packages to requirements/package.json",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py coder",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83e\uddea Agent: Tester",
+      "detail": "Run full test suite with coverage enforcement",
+      "type": "shell",
+      "command": "python3 scripts/test_runner.py --repo ${workspaceFolder}",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": [
+        "$pytest"
+      ]
+    },
+    {
+      "label": "\ud83d\udc1e Agent: Flaky Test Detector",
+      "detail": "Run suite 3\u00d7 and identify tests that pass/fail intermittently",
+      "type": "shell",
+      "command": "python3 -c \"import sys; sys.path.insert(0,'scripts'); from test_runner import TestRunner; r=TestRunner('.'); print('Flaky:', r.detect_flaky(runs=3))\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd0e Agent: Critic",
+      "detail": "Code review \u2014 blocking issues, security, quality score",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py critic",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd12 Agent: Security Scan",
+      "detail": "Scan for hardcoded secrets + dependency vulnerabilities",
+      "type": "shell",
+      "command": "python3 -c \"import sys; sys.path.insert(0,'scripts'); from agent_lib import scan_secrets,dependency_scan; s=scan_secrets('.'); v=dependency_scan('.'); [print(f'SECRET {h[\\\"file\\\"]}:{h[\\\"line\\\"]} [{h[\\\"label\\\"]}]') for h in s]; [print(f'VULN {x[\\\"vulnerability\\\"]} {x[\\\"package\\\"]}') for x in v]; (not s and not v) and print('\u2705 Clean')\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udcc8 Agent: Performance Profiler",
+      "detail": "Run benchmark suite and detect regressions",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py perf_agent",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\u2705 Agent: Reviewer",
+      "detail": "Final AC validation \u2014 accepts or rejects with feedback",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py reviewer",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd00 Agent: GitHub (Create PR)",
+      "detail": "Create PR with AI-generated description + AC checklist",
+      "type": "shell",
+      "command": "python3 scripts/llm_runner.py github",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udcca View Metrics Dashboard",
+      "detail": "Cost and runtime metrics across all pipeline runs",
+      "type": "shell",
+      "command": "python3 scripts/observability.py",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udccb View Pipeline State",
+      "detail": "Print current agent-state.json in readable format",
+      "type": "shell",
+      "command": "python3 scripts/state_manager.py",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udcdc View Logs (last 50)",
+      "detail": "Tail structured pipeline logs",
+      "type": "shell",
+      "command": "python3 scripts/logger.py --tail 50",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\u274c View Error Logs Only",
+      "detail": "Filter to ERROR-level log entries only",
+      "type": "shell",
+      "command": "python3 scripts/logger.py --level ERROR",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83c\udf3f Git Status",
+      "detail": "Show current branch and uncommitted changes",
+      "type": "shell",
+      "command": "python3 scripts/git_client.py status",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83e\udde0 View Agent Memory",
+      "detail": "Show mistake counts, decisions, patterns, and vector store status",
+      "type": "shell",
+      "command": "python3 scripts/memory.py",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd0d Semantic Memory Search",
+      "detail": "Search past mistakes semantically \u2014 requires VECTOR_MEMORY=1",
+      "type": "shell",
+      "command": "python3 scripts/memory.py search ${input:searchQuery}",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\uddd1\ufe0f Clear Agent Memory",
+      "detail": "\u26a0\ufe0f  Wipes all mistakes, decisions, patterns, and FAISS index",
+      "type": "shell",
+      "command": "python3 -c \"import sys; sys.path.insert(0,'scripts'); from memory import AgentMemory; AgentMemory().clear(confirm=True)\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd27 Setup Tokens",
+      "detail": "Interactive setup for Jira, Confluence, GitHub, and LLM API tokens",
+      "type": "shell",
+      "command": "bash scripts/setup-tokens.sh",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd04 Test Retry Logic",
+      "detail": "Self-test exponential backoff and failure classification",
+      "type": "shell",
+      "command": "python3 scripts/retry.py",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\u2705 Validate All Scripts",
+      "detail": "Parse all Python scripts for syntax errors",
+      "type": "shell",
+      "command": "python3 -c \"import ast,pathlib,sys; errs=[]; [errs.append(f'{p}: {e}') for p in pathlib.Path('scripts').glob('*.py') for e in [None] if not (ast.parse(p.read_text()) or True) or (lambda e2: errs.append(str(e2)))(None)]; print('\\n'.join(errs) or '\u2705 All scripts valid')\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udce6 Install Optional Deps (Vector Memory)",
+      "detail": "Install sentence-transformers + faiss-cpu for semantic memory",
+      "type": "shell",
+      "command": "pip install sentence-transformers faiss-cpu --break-system-packages && echo 'Add VECTOR_MEMORY=1 to .env to enable'",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udcca Open Agent Logs Dashboard",
+      "detail": "Generate and open the live HTML pipeline dashboard in VS Code Simple Browser",
+      "type": "shell",
+      "command": "python3 scripts/generate_logs_ui.py && echo 'Open logs/dashboard.html in Simple Browser (Ctrl+Shift+P \u2192 Simple Browser: Show)'",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udc41\ufe0f Watch Dashboard (auto-refresh)",
+      "detail": "Regenerate dashboard every 3s while pipeline runs",
+      "type": "shell",
+      "command": "python3 scripts/generate_logs_ui.py --watch",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udd0d Show Inline Fix Suggestions",
+      "detail": "Print current critic/reviewer blocking feedback as actionable fix list",
+      "type": "shell",
+      "command": "python3 -c \"\nimport sys, json\nsys.path.insert(0,'scripts')\nfrom agent_lib import load_state\ns = load_state()\nfb = s.get('critic_feedback',[]) + s.get('reviewer_feedback',[])\nif not fb: print('\u2705 No pending feedback')\nelse:\n    print(f'\u274c {len(fb)} fix(es) required:')\n    [print(f'  {i+1}. {f}') for i,f in enumerate(fb)]\n\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83d\udcc8 Show History + Confidence Trend",
+      "detail": "Print the observe() step history with confidence scores per iteration",
+      "type": "shell",
+      "command": "python3 -c \"\nimport sys, json\nsys.path.insert(0,'scripts')\nfrom agent_lib import load_state\ns = load_state()\nh = s.get('history',[])\nif not h: print('No history yet')\nelse:\n    print(f'Pipeline history ({len(h)} steps):')\n    for o in h:\n        conf = o.get('confidence',1)\n        bar  = '\u2588'*int(conf*10) + '\u2591'*(10-int(conf*10))\n        anom = ' \u26a0\ufe0f ' + '; '.join(o.get('anomalies',[])) if o.get('anomalies') else ''\n        print(f\\\"  step {o['step']:>2} | {o['status']:<20} | conf [{bar}] {conf:.2f}{anom}\\\")\n\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "\ud83e\udde0 Show Memory + Similar Cases",
+      "detail": "Show similar past cases matched to current ticket via semantic search",
+      "type": "shell",
+      "command": "python3 -c \"\nimport sys\nsys.path.insert(0,'scripts')\nfrom agent_lib import load_state\nfrom memory import AgentMemory\ns = load_state()\nquery = s.get('ticket_type','task') + ': ' + s.get('summary','')\nprint(f'Query: {query[:80]}')\nmem = AgentMemory()\ncases = mem.search_similar_cases(query, top_k=5)\nif not cases: print('No similar cases found')\nelse:\n    for c in cases:\n        icon = '\u2705' if c.get('resolved') else '\u274c'\n        print(f\\\"  {icon} ({c.get('occurrences',1)}x) {c['description'][:90]}\\\")\n\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

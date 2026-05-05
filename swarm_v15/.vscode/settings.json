@@ -1,0 +1,80 @@
+{
+  "github.copilot.chat.agent.enabled":  true,
+  "github.copilot.chat.agent.runTasks": true,
+
+  "github.copilot.chat.agents": [
+    {
+      "id":           "orchestrator",
+      "name":         "Orchestrator",
+      "description":  "Entry point. Fetches Jira ticket, classifies it, tells you which agent to run next. Manual mode: @orchestrator PROJ-123. Auto mode: python3 scripts/auto_orchestrator.py PROJ-123",
+      "instructions": ".vscode/agents/orchestrator-agent.md",
+      "model":        "claude-sonnet-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    },
+    {
+      "id":           "architect",
+      "name":         "Architect",
+      "description":  "Stories/features/spikes only. Designs solution, publishes Confluence doc with Mermaid diagrams, seeds agent memory with decision.",
+      "instructions": ".vscode/agents/architect-agent.md",
+      "model":        "claude-opus-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    },
+    {
+      "id":           "coder",
+      "name":         "Coder",
+      "description":  "Implements the feature or fix. Reads RAG context + memory before writing. Enforces 10 clean code rules. Runs lint before push.",
+      "instructions": ".vscode/agents/coder-agent.md",
+      "model":        "claude-sonnet-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    },
+    {
+      "id":           "tester",
+      "name":         "Tester",
+      "description":  "Generates missing tests, runs full suite with coverage, enforces 80% threshold. Run after @coder, before @critic.",
+      "instructions": ".vscode/agents/tester-agent.md",
+      "model":        "claude-sonnet-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    },
+    {
+      "id":           "critic",
+      "name":         "Critic",
+      "description":  "Independent GPT-4o model. Scans for security, secrets, dependency vulns (SCA), static analysis, clean code violations. Reports only.",
+      "instructions": ".vscode/agents/critic-agent.md",
+      "model":        "gpt-4o",
+      "tools":        ["filesystem", "terminal"]
+    },
+    {
+      "id":           "reviewer",
+      "name":         "Reviewer",
+      "description":  "Validates every acceptance criterion is implemented and tested. Approves or rejects with specific line-level feedback.",
+      "instructions": ".vscode/agents/reviewer-agent.md",
+      "model":        "claude-opus-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    },
+    {
+      "id":           "github",
+      "name":         "GitHub",
+      "description":  "Creates the PR on GitHub after reviewer approves. Idempotent — skips if PR already exists. CI/CD runs automatically.",
+      "instructions": ".vscode/agents/github-agent.md",
+      "model":        "claude-sonnet-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    },
+    {
+      "id":           "deploy",
+      "name":         "Deploy",
+      "description":  "After PR is merged: deploys to staging, runs smoke tests, rolls back on failure, transitions Jira to Done.",
+      "instructions": ".vscode/agents/deploy-agent.md",
+      "model":        "claude-sonnet-4-6",
+      "tools":        ["filesystem", "terminal", "fetch"]
+    }
+  ],
+
+  "python.defaultInterpreterPath": "venv/bin/python",
+  "editor.formatOnSave":           true,
+  "editor.rulers":                 [120],
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/venv":        true,
+    ".env":           true
+  }
+}

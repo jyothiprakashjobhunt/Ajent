@@ -1,0 +1,44 @@
+# Secrets — never commit
+.env
+.env.backup
+
+# Agent runtime files
+agent-state.json
+state/
+
+# Memory & metrics (persist locally, not in repo)
+memory/
+observability/
+
+# Temp files
+/tmp/jira-*.json
+/tmp/pr-*.json
+/tmp/critic-*.json
+/tmp/review-*.json
+/tmp/test-*.txt
+/tmp/coverage.json
+/tmp/bandit.json
+/tmp/flake8.txt
+/tmp/design-doc.html
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+
+# Node
+node_modules/
+dist/
+build/
+
+# Logs
+logs/
+*.jsonl
+
+# Per-ticket state
+state/
